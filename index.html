@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AmbuTrack — Sistem Pelacak Lokasi Ambulans</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        :root{--g1:#0b1a0f;--g2:#0f2415;--g3:#14301c;--g4:#1a5c2a;--g5:#1e6b31;--g6:#228b3a;--g7:#2a9e44;--g8:#34b854;--g9:#0d2e17;--g10:#163d20;--tx:#e8f0ea;--tx2:#b0c8b6;--tx3:#7a9a82;--tx4:#557a5d;--rd:#c0392b;--rd2:#922b21;--yl:#d4a017;--bl:#2471a3}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--g1);color:var(--tx);overflow:hidden;height:100vh}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--g2)}::-webkit-scrollbar-thumb{background:var(--g5);border-radius:3px}
+        .leaflet-container{background:var(--g1)!important}
+        .leaflet-control-zoom{border:none!important}
+        .leaflet-control-zoom a{background:var(--g3)!important;color:var(--tx)!important;border:1px solid var(--g4)!important;width:30px!important;height:30px!important;line-height:30px!important;font-size:13px!important;border-radius:6px!important;margin-bottom:2px!important}
+        .leaflet-control-zoom a:hover{background:var(--g5)!important}
+        .leaflet-control-attribution{display:none!important}
+        .leaflet-popup-content-wrapper{background:var(--g3)!important;color:var(--tx)!important;border-radius:10px!important;border:1px solid var(--g4)!important;box-shadow:0 8px 24px rgba(0,0,0,.4)!important}
+        .leaflet-popup-tip{background:var(--g3)!important}
+        .leaflet-popup-close-button{color:var(--tx3)!important;font-size:14px!important}
+        .leaflet-popup-content{margin:8px 10px!important;font-family:'Plus Jakarta Sans',sans-serif!important}
+
+        /* === TOP NAVBAR === */
+        .top-bar{background:var(--g4);height:44px;display:flex;align-items:center;padding:0 20px;position:relative}
+        .top-bar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--g8);opacity:.2}
+        .top-brand{display:flex;align-items:center;gap:8px}
+        .top-logo{width:28px;height:28px;border-radius:7px;background:var(--g3);border:1px solid var(--g5);display:flex;align-items:center;justify-content:center}
+        .top-logo i{color:var(--g8);font-size:12px}
+
+        /* === SECTION NAV === */
+        .sec-nav{background:var(--g4);padding:0 20px;display:flex;align-items:stretch;border-bottom:2px solid var(--g6)}
+        .sec-title{display:flex;align-items:center;padding:10px 18px 10px 0;border-right:1px solid rgba(255,255,255,.15);margin-right:4px;flex-shrink:0}
+        .sec-title h2{font-size:12px;font-weight:800;color:#fff;letter-spacing:.3px}
+        .nav-item{display:flex;align-items:center;padding:10px 16px;font-size:11px;font-weight:600;color:rgba(255,255,255,.65);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;white-space:nowrap;gap:6px}
+        .nav-item:hover{color:rgba(255,255,255,.9);background:rgba(255,255,255,.05)}
+        .nav-item.act{color:#fff;border-bottom-color:#fff;background:rgba(255,255,255,.08)}
+        .nav-item i{font-size:10px;opacity:.7}
+        .nav-item.act i{opacity:1}
+
+        /* === FOOTER === */
+        .bot-bar{background:var(--g4);height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:9px;color:rgba(255,255,255,.6);position:relative}
+        .bot-bar::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--g8);opacity:.2}
+        .bot-bar a{color:rgba(255,255,255,.8);text-decoration:none}
+        .bot-bar a:hover{color:#fff}
+
+        /* === CONTENT === */
+        .content-area{flex:1;overflow:hidden;display:flex;flex-direction:column}
+        .tab-content{flex:1;overflow:hidden;display:none}
+        .tab-content.active{display:flex}
+
+        /* === MAP MARKERS === */
+        .amk{width:44px;height:44px;position:relative;display:flex;align-items:center;justify-content:center}
+        .amk .ic{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.4);position:relative;z-index:2;transition:transform .2s}
+        .amk:hover .ic{transform:scale(1.12)}
+        .amk .pu{position:absolute;width:32px;height:32px;border-radius:50%;animation:mpu 2s ease-out infinite;z-index:1}
+        .sk .ic{background:var(--g6)}.sk .pu{border:2px solid var(--g6)}
+        .si .ic{background:var(--rd)}.si .pu{border:2px solid var(--rd)}
+        .sj .ic{background:var(--yl)}.sj .pu{border:2px solid var(--yl)}
+        .sb .ic{background:#5a5a5a}.sb .pu{border:2px solid #5a5a5a}
+        .sx .ic{background:var(--rd2)}.sx .pu{border:2px solid var(--rd2)}
+        @keyframes mpu{0%{transform:scale(1);opacity:.5}100%{transform:scale(2.2);opacity:0}}
+
+        /* === SIDEBAR === */
+        .sidebar{width:280px;min-width:280px;background:var(--g2);border-right:1px solid var(--g4);display:flex;flex-direction:column;overflow:hidden}
+        .sidebar-scroll{flex:1;overflow-y:auto;padding:0 6px 6px}
+
+        .acrd{transition:all .15s;cursor:pointer;border:1px solid transparent;border-radius:7px}
+        .acrd:hover{background:var(--g4);border-color:var(--g5)}
+        .acrd.act{background:var(--g4);border-color:var(--g7);box-shadow:0 0 10px rgba(26,92,42,.25)}
+
+        .bdg{padding:1px 6px;border-radius:8px;font-size:7px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+        .bk{background:rgba(34,139,58,.3);color:var(--g8)}.bi{background:rgba(192,57,43,.25);color:#e74c3c}
+        .bj{background:rgba(212,160,23,.25);color:#f0c040}.bb{background:rgba(90,90,90,.25);color:#aaa}
+        .bx{background:rgba(146,43,33,.25);color:#e67e73}
+
+        .ftb{padding:2px 7px;border-radius:4px;font-size:8px;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid transparent;background:transparent;color:var(--tx3);font-family:inherit}
+        .ftb:hover{color:var(--tx);background:var(--g4)}.ftb.act{background:var(--g4);color:var(--tx);border-color:var(--g6)}
+
+        .stc{background:var(--g3);border:1px solid var(--g4);border-radius:6px;padding:6px 8px;position:relative;overflow:hidden}
+        .stc::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%}
+        .st-t::before{background:var(--bl)}.st-k::before{background:var(--g7)}.st-i::before{background:var(--rd)}.st-j::before{background:var(--yl)}
+
+        .sinp{background:var(--g2);border:1px solid var(--g4);border-radius:6px;padding:6px 9px;color:var(--tx);font-size:9px;width:100%;outline:none;transition:border-color .2s;font-family:inherit}
+        .sinp:focus{border-color:var(--g6)}.sinp::placeholder{color:var(--tx4)}
+
+        .b1{background:var(--g4);color:var(--tx);font-weight:700;padding:7px 12px;border-radius:6px;border:none;cursor:pointer;font-size:9px;transition:all .2s;font-family:inherit}
+        .b1:hover{background:var(--g6);box-shadow:0 3px 10px rgba(26,92,42,.25)}
+        .b2{background:var(--g3);color:var(--tx);font-weight:600;padding:7px 12px;border-radius:6px;border:1px solid var(--g4);cursor:pointer;font-size:9px;transition:all .2s;font-family:inherit}
+        .b2:hover{border-color:var(--g6);color:var(--g7)}
+
+        .mfb{width:32px;height:32px;border-radius:6px;background:var(--g3);border:1px solid var(--g4);color:var(--tx);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;font-size:12px}
+        .mfb:hover{background:var(--g4);border-color:var(--g6)}
+        .mfb.on{background:var(--g6);border-color:var(--g7)}
+
+        /* === DETAIL PANEL === */
+        .spnl{position:absolute;right:0;top:0;bottom:0;z-index:1001;width:340px;background:var(--g2);border-left:1px solid var(--g4);transform:translateX(100%);transition:transform .25s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+        .spnl.open{transform:translateX(0)}
+        .dtab{display:flex;border-bottom:1px solid var(--g4)}
+        .dtab button{flex:1;padding:7px 0;background:none;border:none;color:var(--tx3);font-size:8px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;font-family:inherit}
+        .dtab button:hover{color:var(--tx)}.dtab button.act{color:var(--g8);border-bottom-color:var(--g7)}
+
+        .kbox{padding:8px;border-radius:7px;display:flex;align-items:center;gap:8px;border:1px solid}
+        .ka{background:rgba(26,92,42,.12);border-color:rgba(26,92,42,.25)}.kb{background:rgba(90,90,90,.1);border-color:rgba(90,90,90,.2)}.ki{background:rgba(146,43,33,.1);border-color:rgba(146,43,33,.2)}
+        .kico{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+        .ka .kico{background:rgba(26,92,42,.2);color:var(--g8)}.kb .kico{background:rgba(90,90,90,.15);color:#aaa}.ki .kico{background:rgba(146,43,33,.15);color:#e67e73}
+
+        /* Chat */
+        .chat-msg{display:flex;gap:5px;margin-bottom:6px}.chat-msg.sent{flex-direction:row-reverse}
+        .chat-bub{max-width:78%;padding:6px 9px;border-radius:7px;font-size:9px;line-height:1.4}
+        .chat-msg:not(.sent) .chat-bub{background:var(--g4);border:1px solid var(--g5);border-top-left-radius:2px}
+        .chat-msg.sent .chat-bub{background:var(--g5);border-top-right-radius:2px}
+        .chat-time{font-size:6px;color:var(--tx4);margin-top:1px}
+        .chat-av{width:22px;height:22px;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:var(--tx);background:var(--g4)}
+
+        /* === DATA TABLES === */
+        .dtable{width:100%;border-collapse:collapse;font-size:9px}
+        .dtable thead{background:var(--g4);position:sticky;top:0;z-index:2}
+        .dtable th{padding:7px 10px;text-align:left;font-weight:700;color:var(--tx);font-size:8px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+        .dtable td{padding:6px 10px;border-bottom:1px solid var(--g4);color:var(--tx2);vertical-align:middle}
+        .dtable tbody tr{transition:background .1s}.dtable tbody tr:hover{background:var(--g4)}
+
+        .maint-row{display:grid;grid-template-columns:55px 1fr 55px 55px;gap:4px;padding:5px 7px;border-radius:4px;font-size:8px;align-items:center}
+        .maint-row:nth-child(odd){background:rgba(26,92,42,.06)}
+        .ins-row{padding:7px 9px;border-radius:6px;border:1px solid var(--g4);margin-bottom:5px}
+        .sev-h{background:rgba(192,57,43,.2);color:#e74c3c;padding:1px 5px;border-radius:3px;font-size:7px;font-weight:700}
+        .sev-m{background:rgba(212,160,23,.2);color:#f0c040;padding:1px 5px;border-radius:3px;font-size:7px;font-weight:700}
+        .sev-l{background:rgba(26,92,42,.2);color:var(--g8);padding:1px 5px;border-radius:3px;font-size:7px;font-weight:700}
+
+        /* === MODAL === */
+        .mov{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);z-index:9000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+        .mov.open{opacity:1;pointer-events:all}
+        .mbx{background:var(--g3);border:1px solid var(--g4);border-radius:10px;padding:16px;max-width:420px;width:92%;transform:scale(.94) translateY(8px);transition:transform .2s;max-height:85vh;overflow-y:auto}
+        .mov.open .mbx{transform:scale(1) translateY(0)}
+
+        /* === TOAST === */
+        .tbox{position:fixed;top:130px;right:12px;z-index:10000;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+        .tst{padding:8px 12px;border-radius:7px;background:var(--g3);border:1px solid var(--g4);color:var(--tx);font-size:9px;min-width:240px;max-width:320px;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:tin .3s ease;display:flex;align-items:center;gap:6px;pointer-events:all}
+        .tst.to{animation:tout .25s ease forwards}
+        @keyframes tin{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+        @keyframes tout{from{transform:translateX(0);opacity:1}to{transform:translateX(120%);opacity:0}}
+
+        .pdot{width:5px;height:5px;border-radius:50%;animation:pdot 2s ease-in-out infinite}
+        @keyframes pdot{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+        /* Fleet card */
+        .fleet-card{background:var(--g3);border:1px solid var(--g4);border-radius:8px;padding:10px 12px;transition:all .15s;cursor:pointer}
+        .fleet-card:hover{border-color:var(--g6);background:var(--g4)}
+        .fleet-bar{height:4px;border-radius:2px;background:var(--g4);overflow:hidden;margin-top:4px}
+        .fleet-bar-fill{height:100%;border-radius:2px;transition:width .3s}
+
+        @media(max-width:768px){
+            .sidebar{display:none!important}.spnl{width:100%!important}
+            .sec-title{display:none!important}.nav-item{padding:8px 10px;font-size:10px}
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- ===== TOP BAR ===== -->
+    <div class="top-bar">
+        <div class="top-brand">
+            <div class="top-logo"><i class="fa-solid fa-truck-medical"></i></div>
+            <div>
+                <h1 class="text-[11px] font-extrabold tracking-tight leading-none text-white">AmbuTrack</h1>
+                <p class="text-[7px] leading-none mt-0.5" style="color:rgba(255,255,255,.5)">Sistem Pelacak Lokasi Ambulans</p>
+            </div>
+        </div>
+        <div class="flex-1"></div>
+        <div class="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full" style="background:var(--g3);border:1px solid var(--g5)">
+            <div class="pdot" style="background:var(--g8)"></div>
+            <span class="text-[8px] font-bold" style="color:var(--g8)">LIVE</span>
+        </div>
+        <div class="hidden lg:flex items-center gap-1 text-[9px] ml-2" style="color:rgba(255,255,255,.5)">
+            <i class="fa-regular fa-clock text-[8px]"></i>
+            <span id="clk" style="font-family:'JetBrains Mono',monospace">--:--:--</span>
+        </div>
+        <div class="hidden lg:flex items-center gap-1 text-[9px] ml-1" style="color:rgba(255,255,255,.5)">
+            <i class="fa-regular fa-calendar text-[8px]"></i>
+            <span id="dte">---</span>
+        </div>
+        <div class="flex items-center gap-1.5 ml-2 pl-2" style="border-left:1px solid rgba(255,255,255,.15)">
+            <div style="width:24px;height:24px;border-radius:5px;background:var(--g3);border:1px solid var(--g5)" class="flex items-center justify-center">
+                <i class="fa-solid fa-headset text-[8px]" style="color:var(--g8)"></i>
+            </div>
+            <div class="hidden xl:block">
+                <p class="text-[8px] font-bold leading-none text-white">Dispatch</p>
+                <p class="text-[7px] leading-none mt-0.5" style="color:rgba(255,255,255,.45)">Operator</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SECTION NAV ===== -->
+    <div class="sec-nav">
+        <div class="sec-title"><h2>DAFTAR UNIT</h2></div>
+        <div class="nav-item act" data-tab="ringkasan" onclick="switchMainTab('ringkasan')"><i class="fa-solid fa-map-location-dot"></i>Ringkasan</div>
+        <div class="nav-item" data-tab="driver" onclick="switchMainTab('driver')"><i class="fa-solid fa-id-card"></i>Data Driver</div>
+        <div class="nav-item" data-tab="armada" onclick="switchMainTab('armada')"><i class="fa-solid fa-truck"></i>Armada & Kondisi</div>
+        <div class="nav-item" data-tab="chat" onclick="switchMainTab('chat')"><i class="fa-solid fa-comments"></i>Chat Driver</div>
+        <div class="nav-item" data-tab="insiden" onclick="switchMainTab('insiden')"><i class="fa-solid fa-triangle-exclamation"></i>Insiden</div>
+        <div class="flex-1"></div>
+        <div class="flex items-center gap-1 pr-1">
+            <button class="b2 text-[8px] py-1 px-2" onclick="openDisp()"><i class="fa-solid fa-paper-plane mr-0.5"></i>Dispatch</button>
+            <button class="b2 text-[8px] py-1 px-2" onclick="openAddDrv()"><i class="fa-solid fa-user-plus mr-0.5"></i>Tambah</button>
+        </div>
+    </div>
+
+    <!-- ===== CONTENT ===== -->
+    <div class="content-area">
+
+        <!-- TAB: RINGKASAN (Map + Sidebar) -->
+        <div class="tab-content active" id="tc-ringkasan">
+            <div class="flex flex-1 overflow-hidden relative">
+                <aside class="sidebar">
+                    <div class="grid grid-cols-4 gap-1 p-2 pb-1">
+                        <div class="stc st-t"><p class="text-[6px] font-bold" style="color:var(--tx4)">Total</p><p class="text-[11px] font-extrabold" id="s-t" style="color:var(--bl)">0</p></div>
+                        <div class="stc st-k"><p class="text-[6px] font-bold" style="color:var(--tx4)">Kosong</p><p class="text-[11px] font-extrabold" id="s-k" style="color:var(--g8)">0</p></div>
+                        <div class="stc st-i"><p class="text-[6px] font-bold" style="color:var(--tx4)">Isi</p><p class="text-[11px] font-extrabold" id="s-i" style="color:#e74c3c">0</p></div>
+                        <div class="stc st-j"><p class="text-[6px] font-bold" style="color:var(--tx4)">Jalan</p><p class="text-[11px] font-extrabold" id="s-j" style="color:#f0c040">0</p></div>
+                    </div>
+                    <div class="px-2 pb-1 relative"><i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-[7px]" style="color:var(--tx4)"></i><input type="text" id="sinp" class="sinp" style="padding-left:20px" placeholder="Cari driver, ambulans..."></div>
+                    <div class="px-2 pb-1 flex gap-0.5 flex-wrap">
+                        <button class="ftb act" data-f="semua">Semua</button><button class="ftb" data-f="kosong">Kosong</button><button class="ftb" data-f="isi">Isi</button><button class="ftb" data-f="jalan">Jalan</button><button class="ftb" data-f="bengkel">Bengkel</button><button class="ftb" data-f="insiden">Insiden</button>
+                    </div>
+                    <div class="sidebar-scroll" id="alist"></div>
+                </aside>
+                <main class="flex-1 relative">
+                    <div id="map" style="width:100%;height:100%"></div>
+                    <div class="absolute top-2 right-2 flex flex-col gap-1 z-[1000]">
+                        <button class="mfb" onclick="fitAll()" title="Lihat Semua"><i class="fa-solid fa-expand"></i></button>
+                        <button class="mfb" onclick="togMapTheme()" id="themeBtn" title="Ganti Tema Peta"><i class="fa-solid fa-sun"></i></button>
+                    </div>
+                    <div class="absolute bottom-2 left-2 z-[1000] p-2 rounded-lg" style="background:rgba(15,36,21,.85);border:1px solid var(--g4);backdrop-filter:blur(4px)">
+                        <div class="flex flex-col gap-0.5">
+                            <div class="flex items-center gap-1.5"><div style="width:6px;height:6px;border-radius:50%;background:var(--g6)"></div><span class="text-[8px]">Kosong</span></div>
+                            <div class="flex items-center gap-1.5"><div style="width:6px;height:6px;border-radius:50%;background:var(--yl)"></div><span class="text-[8px]">Dalam Perjalanan</span></div>
+                            <div class="flex items-center gap-1.5"><div style="width:6px;height:6px;border-radius:50%;background:var(--rd)"></div><span class="text-[8px]">Isi — Mengangkut Pasien</span></div>
+                            <div class="flex items-center gap-1.5"><div style="width:6px;height:6px;border-radius:50%;background:#5a5a5a"></div><span class="text-[8px]">Di Bengkel</span></div>
+                            <div class="flex items-center gap-1.5"><div style="width:6px;height:6px;border-radius:50%;background:var(--rd2)"></div><span class="text-[8px]">Insiden</span></div>
+                        </div>
+                    </div>
+                    <!-- Detail panel -->
+                    <div class="spnl" id="dpanel">
+                        <div class="flex items-center justify-between p-2" style="border-bottom:1px solid var(--g4)">
+                            <h3 class="text-[9px] font-bold tracking-wide">DETAIL AMBULANS</h3>
+                            <button onclick="closeDP()" class="w-5 h-5 rounded flex items-center justify-center" style="background:var(--g3);border:1px solid var(--g4)"><i class="fa-solid fa-xmark text-[7px]" style="color:var(--tx3)"></i></button>
+                        </div>
+                        <div class="dtab" id="dtabs">
+                            <button class="act" data-t="info" onclick="swTab('info')">Info</button>
+                            <button data-t="chat" onclick="swTab('chat')">Chat</button>
+                            <button data-t="kendaraan" onclick="swTab('kendaraan')">Kendaraan</button>
+                            <button data-t="maint" onclick="swTab('maint')">Maint.</button>
+                            <button data-t="insiden" onclick="swTab('insiden')">Insiden</button>
+                        </div>
+                        <div class="flex-1 overflow-y-auto" id="dcont"></div>
+                        <div class="p-2 flex flex-col gap-1" style="border-top:1px solid var(--g4)" id="dact"></div>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <!-- TAB: DATA DRIVER -->
+        <div class="tab-content" id="tc-driver">
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold">Data Driver Ambulans</h3>
+                    <span class="text-[9px]" style="color:var(--tx3)">${AMB.length} driver terdaftar</span>
+                </div>
+                <div class="rounded-lg overflow-hidden" style="border:1px solid var(--g4)">
+                    <div class="overflow-x-auto">
+                        <table class="dtable">
+                            <thead><tr><th>ID</th><th>Driver</th><th>Telepon</th><th>Rumah Sakit</th><th>Kendaraan</th><th>Merk</th><th>Plat</th><th>Tahun</th><th>Status</th><th>Kondisi</th><th>Aksi</th></tr></thead>
+                            <tbody id="driverTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: ARMADA & KONDISI -->
+        <div class="tab-content" id="tc-armada">
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold">Armada & Kondisi Kendaraan</h3>
+                    <div class="flex gap-2">
+                        <span class="text-[8px]" style="color:var(--g8)"><i class="fa-solid fa-circle text-[5px] mr-1"></i>Aktif: ${AMB.filter(a=>a.kond==='aktif').length}</span>
+                        <span class="text-[8px]" style="color:#aaa"><i class="fa-solid fa-circle text-[5px] mr-1"></i>Bengkel: ${AMB.filter(a=>a.kond==='bengkel').length}</span>
+                        <span class="text-[8px]" style="color:#e67e73"><i class="fa-solid fa-circle text-[5px] mr-1"></i>Insiden: ${AMB.filter(a=>a.kond==='insiden').length}</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3" id="fleetGrid"></div>
+            </div>
+        </div>
+
+        <!-- TAB: CHAT DRIVER -->
+        <div class="tab-content" id="tc-chat">
+            <div class="flex flex-1 overflow-hidden">
+                <div class="w-56 border-r flex flex-col" style="border-color:var(--g4);background:var(--g2)">
+                    <div class="p-2" style="border-bottom:1px solid var(--g4)"><input type="text" class="sinp" placeholder="Cari driver..." id="chatSearch" oninput="renderChatList()"></div>
+                    <div class="flex-1 overflow-y-auto" id="chatDriverList"></div>
+                </div>
+                <div class="flex-1 flex flex-col" id="chatMainArea">
+                    <div class="flex-1 flex items-center justify-center" style="color:var(--tx4)">
+                        <div class="text-center"><i class="fa-regular fa-comment-dots text-2xl mb-2 block"></i><p class="text-[10px]">Pilih driver untuk mulai chat</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: INSIDEN -->
+        <div class="tab-content" id="tc-insiden">
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold">Daftar Insiden Hari Ini</h3>
+                    <button class="b1 text-[8px] py-1 px-2" onclick="openIns('')"><i class="fa-solid fa-plus mr-0.5"></i>Lapor Insiden Baru</button>
+                </div>
+                <div id="insidenList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== FOOTER ===== -->
+    <div class="bot-bar">
+        <div class="flex items-center gap-3">
+            <span>AmbuTrack v2.0</span>
+            <span style="color:rgba(255,255,255,.3)">|</span>
+            <a href="#">Bantuan</a>
+            <a href="#">Panduan Operator</a>
+        </div>
+        <div class="flex items-center gap-3">
+            <span id="fOnline">${AMB.filter(a=>a.kond==='aktif').length} unit aktif</span>
+            <span style="color:rgba(255,255,255,.3)">|</span>
+            <span>Terakhir sync: <span id="fSync" style="font-family:'JetBrains Mono',monospace">--:--:--</span></span>
+        </div>
+    </div>
+
+    <!-- ===== MODALS ===== -->
+    <div class="mov" id="dmodal">
+        <div class="mbx">
+            <div class="flex items-center justify-between mb-3"><h3 class="text-[10px] font-bold">Dispatch Ambulans</h3><button onclick="closeDisp()" class="w-5 h-5 rounded flex items-center justify-center" style="background:var(--g2);border:1px solid var(--g4)"><i class="fa-solid fa-xmark text-[7px]" style="color:var(--tx3)"></i></button></div>
+            <div class="flex flex-col gap-2">
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">PILIH AMBULANS KOSONG</label><select id="dsel" class="sinp" style="padding-left:7px;appearance:auto"></select></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">LOKASI PENJEMPUTAN</label><input type="text" id="dloc" class="sinp" style="padding-left:7px" placeholder="Alamat..."></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">NAMA PASIEN</label><input type="text" id="dpat" class="sinp" style="padding-left:7px" placeholder="Nama pasien..."></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">KETERANGAN</label><textarea id="dnot" class="sinp" style="padding-left:7px;resize:none" rows="2" placeholder="Kondisi pasien..."></textarea></div>
+                <button class="b1 w-full" onclick="execDisp()"><i class="fa-solid fa-paper-plane mr-1"></i>Kirim Dispatch</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mov" id="amodal">
+        <div class="mbx">
+            <div class="flex items-center justify-between mb-3"><h3 class="text-[10px] font-bold">Tambah Driver & Ambulans</h3><button onclick="closeAddDrv()" class="w-5 h-5 rounded flex items-center justify-center" style="background:var(--g2);border:1px solid var(--g4)"><i class="fa-solid fa-xmark text-[7px]" style="color:var(--tx3)"></i></button></div>
+            <div class="flex flex-col gap-2">
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">NAMA DRIVER</label><input type="text" id="anm" class="sinp" style="padding-left:7px" placeholder="Nama..."></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">NO. TELEPON</label><input type="text" id="aph" class="sinp" style="padding-left:7px" placeholder="08xx-xxxx-xxxx"></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">JENIS KENDARAAN</label><select id="aveh" class="sinp" style="padding-left:7px;appearance:auto"><option>Ambulans Transport</option><option>Ambulans Emergency</option><option>Ambulans ICU</option><option>Ambulans Neonatal</option><option>Mobil P3K</option></select></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">MERK / TIPE</label><input type="text" id="amrk" class="sinp" style="padding-left:7px" placeholder="Toyota Hiace..."></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">PLAT NOMOR</label><input type="text" id="aplt" class="sinp" style="padding-left:7px" placeholder="B xxxx XXX"></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">TAHUN</label><input type="number" id="athn" class="sinp" style="padding-left:7px" placeholder="2023" min="2010" max="2025"></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">RUMAH SAKIT</label><select id="ars" class="sinp" style="padding-left:7px;appearance:auto"><option>RS Harapan Bunda</option><option>RS Medika Cipta</option><option>RS Pantai Indah</option></select></div>
+                <button class="b1 w-full" onclick="execAddDrv()"><i class="fa-solid fa-user-plus mr-1"></i>Tambah Driver</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mov" id="imodal">
+        <div class="mbx">
+            <div class="flex items-center justify-between mb-3"><h3 class="text-[10px] font-bold">Lapor Insiden</h3><button onclick="closeIns()" class="w-5 h-5 rounded flex items-center justify-center" style="background:var(--g2);border:1px solid var(--g4)"><i class="fa-solid fa-xmark text-[7px]" style="color:var(--tx3)"></i></button></div>
+            <div class="flex flex-col gap-2">
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">AMBULANS</label><select id="iamb" class="sinp" style="padding-left:7px;appearance:auto"></select></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">SEVERITAS</label><select id="isev" class="sinp" style="padding-left:7px;appearance:auto"><option value="ringan">Ringan</option><option value="sedang">Sedang</option><option value="berat">Berat</option></select></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">JENIS</label><select id="ityp" class="sinp" style="padding-left:7px;appearance:auto"><option>Kecelakaan</option><option>Kerusakan Mesin</option><option>Ban Pecah</option><option>Kerusakan AC</option><option>Kerusakan Sirine</option><option>Kerusakan Lightbar</option><option>Lainnya</option></select></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">LOKASI</label><input type="text" id="iloc" class="sinp" style="padding-left:7px" placeholder="Lokasi kejadian..."></div>
+                <div><label class="text-[7px] font-bold block mb-0.5" style="color:var(--tx3)">DESKRIPSI</label><textarea id="idsk" class="sinp" style="padding-left:7px;resize:none" rows="3" placeholder="Detail insiden..."></textarea></div>
+                <button class="b1 w-full" onclick="execIns()"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Kirim Laporan</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="tbox" id="tbox"></div>
+
+<script>
+const AMB=[
+    {id:'AMB-001',drv:'Ahmad Ridwan',rs:'RS Harapan Bunda',plt:'B 1234 AMX',ph:'0812-3456-7890',st:'kosong',lat:-6.2088,lng:106.8456,spd:0,pat:null,dst:null,dlat:null,dlng:null,eta:null,kond:'aktif',veh:'Ambulans Emergency',merk:'Toyota Hiace Commuter',thn:2022,km:45200,img:'https://picsum.photos/seed/d1/100/100.jpg',chat:[],maint:[{t:'09:00',tp:'Cek rutin harian',st:'OK',by:'Ahmad Ridwan'},{t:'07:30',tp:'Cek oli & air radiator',st:'OK',by:'Ahmad Ridwan'}]},
+    {id:'AMB-002',drv:'Budi Santoso',rs:'RS Medika Cipta',plt:'B 5678 BNZ',ph:'0813-9876-5432',st:'isi',lat:-6.1853,lng:106.8352,spd:42,pat:'Siti Aminah',dst:'RS Medika Cipta',dlat:-6.1750,dlng:106.8250,eta:'8 mnt',kond:'aktif',veh:'Ambulans Transport',merk:'Mitsubishi L300',thn:2021,km:38700,img:'https://picsum.photos/seed/d2/100/100.jpg',chat:[],maint:[{t:'08:00',tp:'Cek rutin harian',st:'OK',by:'Budi Santoso'}]},
+    {id:'AMB-003',drv:'Cahya Wibowo',rs:'RS Harapan Bunda',plt:'B 9012 CMX',ph:'0857-1234-5678',st:'jalan',lat:-6.2241,lng:106.8091,spd:55,pat:'Dedi Kurniawan',dst:'Jl. Kebon Jeruk No.15',dlat:-6.1920,dlng:106.7920,eta:'12 mnt',kond:'aktif',veh:'Ambulans ICU',merk:'Mercedes Sprinter',thn:2023,km:52100,img:'https://picsum.photos/seed/d3/100/100.jpg',chat:[],maint:[{t:'08:30',tp:'Cek rutin harian',st:'OK',by:'Cahya Wibowo'}]},
+    {id:'AMB-004',drv:'Dewi Lestari',rs:'RS Pantai Indah',plt:'B 3456 DEX',ph:'0878-5678-1234',st:'kosong',lat:-6.2400,lng:106.8700,spd:0,pat:null,dst:null,dlat:null,dlng:null,eta:null,kond:'aktif',veh:'Ambulans Neonatal',merk:'Ford Transit',thn:2022,km:29400,img:'https://picsum.photos/seed/d4/100/100.jpg',chat:[],maint:[{t:'08:15',tp:'Cek rutin harian',st:'OK',by:'Dewi Lestari'}]},
+    {id:'AMB-005',drv:'Eko Prasetyo',rs:'RS Medika Cipta',plt:'B 7890 EFZ',ph:'0821-4321-8765',st:'isi',lat:-6.1600,lng:106.8500,spd:38,pat:'Rina Wati',dst:'RS Medika Cipta',dlat:-6.1750,dlng:106.8250,eta:'15 mnt',kond:'aktif',veh:'Ambulans Emergency',merk:'Toyota Hiace Premio',thn:2024,km:6180,img:'https://picsum.photos/seed/d5/100/100.jpg',chat:[],maint:[{t:'09:10',tp:'Cek rutin harian',st:'OK',by:'Eko Prasetyo'}]},
+    {id:'AMB-006',drv:'Fitri Handayani',rs:'RS Harapan Bunda',plt:'B 2345 FGZ',ph:'0856-8765-4321',st:'jalan',lat:-6.2700,lng:106.7800,spd:58,pat:'Agus Salim',dst:'Jl. Raya Bogor Km.28',dlat:-6.2480,dlng:106.8080,eta:'20 mnt',kond:'aktif',veh:'Ambulans Transport',merk:'Isuzu Elf',thn:2020,km:72300,img:'https://picsum.photos/seed/d6/100/100.jpg',chat:[],maint:[{t:'07:50',tp:'Cek rutin harian',st:'OK',by:'Fitri Handayani'}]},
+    {id:'AMB-007',drv:'Gilang Ramadhan',rs:'RS Pantai Indah',plt:'B 6789 GHZ',ph:'0838-2345-6789',st:'bengkel',lat:-6.1950,lng:106.8900,spd:0,pat:null,dst:null,dlat:null,dlng:null,eta:null,kond:'bengkel',veh:'Ambulans ICU',merk:'Mercedes Sprinter',thn:2019,km:88700,img:'https://picsum.photos/seed/d7/100/100.jpg',chat:[],maint:[{t:'08:00',tp:'Ganti oli mesin',st:'Proses',by:'Bengkel RS'},{t:'08:00',tp:'Servis rem depan',st:'Proses',by:'Bengkel RS'}]},
+    {id:'AMB-008',drv:'Hendra Kusuma',rs:'RS Medika Cipta',plt:'B 0123 HIJ',ph:'0819-6789-0123',st:'isi',lat:-6.2100,lng:106.8000,spd:48,pat:'Bambang Supriadi',dst:'RS Medika Cipta',dlat:-6.1750,dlng:106.8250,eta:'10 mnt',kond:'aktif',veh:'Ambulans Emergency',merk:'Toyota Hiace Commuter',thn:2021,km:55600,img:'https://picsum.photos/seed/d8/100/100.jpg',chat:[],maint:[{t:'08:20',tp:'Cek rutin harian',st:'OK',by:'Hendra Kusuma'}]},
+    {id:'AMB-009',drv:'Irma Sari',rs:'RS Harapan Bunda',plt:'B 4567 IJZ',ph:'0852-0123-4567',st:'kosong',lat:-6.2550,lng:106.8600,spd:0,pat:null,dst:null,dlat:null,dlng:null,eta:null,kond:'aktif',veh:'Mobil P3K',merk:'Suzuki APV Arena',thn:2020,km:33200,img:'https://picsum.photos/seed/d9/100/100.jpg',chat:[],maint:[{t:'08:45',tp:'Cek rutin harian',st:'OK',by:'Irma Sari'}]},
+    {id:'AMB-010',drv:'Joko Purnomo',rs:'RS Pantai Indah',plt:'B 8901 JKZ',ph:'0811-3456-7890',st:'insiden',lat:-6.1700,lng:106.8700,spd:0,pat:null,dst:null,dlat:null,dlng:null,eta:null,kond:'insiden',veh:'Ambulans Transport',merk:'Mitsubishi L300',thn:2018,km:95400,img:'https://picsum.photos/seed/d10/100/100.jpg',chat:[],maint:[{t:'10:30',tp:'Insiden: Ban pecah',st:'Darurat',by:'Joko Purnomo'}]}
+];
+
+let INSIDEN=[
+    {id:1,amb:'AMB-010',sev:'sedang',typ:'Ban Pecah',loc:'Jl. Gatot Subroto Km.5',desc:'Ban belakang kiri pecah saat menuju lokasi jemput.',time:'10:30',st:'Ditangani'},
+    {id:2,amb:'AMB-007',sev:'ringan',typ:'Kerusakan Mesin',loc:'Bengkel RS Pantai Indah',desc:'Suara mesin tidak normal, perlu servis berkala.',time:'08:00',st:'Dalam Perbaikan'}
+];
+
+let map,MK={},RL={},selId=null,curF='semua',curTab='info',insId=3,idCtr=11;
+let dkTile,satTile,isDark=true,chatDrvId=null;
+
+/* === HELPERS === */
+function stLbl(s){return{kosong:'Kosong',isi:'Isi',jalan:'Jalan',bengkel:'Bengkel',insiden:'Insiden'}[s]||s}
+function stBdg(s){return{kosong:'bk',isi:'bi',jalan:'bj',bengkel:'bb',insiden:'bx'}[s]||'bk'}
+function stClr(s){return{kosong:'var(--g7)',isi:'var(--rd)',jalan:'var(--yl)',bengkel:'#5a5a5a',insiden:'var(--rd2)'}[s]||'var(--g7)'}
+function now(){const d=new Date();return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')}
+function fmtKm(k){return k>=1000?(k/1000).toFixed(1)+' rb':k.toString()}
+function mkCls(st){return{kosong:'sk',isi:'si',jalan:'sj',bengkel:'sb',insiden:'sx'}[st]||'sk'}
+function mkIcon(st){return L.divIcon({className:`amk ${mkCls(st)}`,html:`<div class="pu"></div><div class="ic"><i class="fa-solid fa-truck-medical"></i></div>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-24]})}
+
+/* === MAP === */
+function initMap(){
+    map=L.map('map',{center:[-6.2088,106.8456],zoom:12,zoomControl:false,attributionControl:false});
+    L.control.zoom({position:'bottomright'}).addTo(map);
+    dkTile=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(map);
+    satTile=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19});
+    AMB.forEach(a=>addMK(a));
+}
+
+function togMapTheme(){
+    if(isDark){map.removeLayer(dkTile);satTile.addTo(map);document.getElementById('themeBtn').innerHTML='<i class="fa-solid fa-moon"></i>';document.getElementById('themeBtn').classList.add('on');}
+    else{map.removeLayer(satTile);dkTile.addTo(map);document.getElementById('themeBtn').innerHTML='<i class="fa-solid fa-sun"></i>';document.getElementById('themeBtn').classList.remove('on');}
+    isDark=!isDark;
+}
+
+function addMK(a){
+    const mk=L.marker([a.lat,a.lng],{icon:mkIcon(a.st)}).addTo(map);
+    mk.bindPopup(popH(a),{maxWidth:220,minWidth:180});
+    mk.on('click',()=>{selAmb(a.id);switchMainTab('ringkasan');});
+    MK[a.id]=mk;
+    if(a.dlat&&a.dlng&&a.st==='jalan') addRL(a);
+}
+
+function popH(a){
+    const sl=stLbl(a.st),sc=stBdg(a.st);
+    let ki='';
+    if(a.kond==='bengkel') ki=`<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:rgba(90,90,90,.15);font-size:8px;font-weight:600;color:#aaa"><i class="fa-solid fa-wrench" style="margin-right:2px"></i>Di Bengkel</div>`;
+    if(a.kond==='insiden') ki=`<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:rgba(146,43,33,.15);font-size:8px;font-weight:600;color:#e67e73"><i class="fa-solid fa-triangle-exclamation" style="margin-right:2px"></i>Insiden</div>`;
+    return `<div style="padding:1px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px"><span style="font-weight:800;font-size:10px">${a.id}</span><span class="bdg ${sc}">${sl}</span></div><div style="font-size:8px;color:var(--tx3);margin-bottom:1px"><i class="fa-solid fa-user" style="width:11px;font-size:7px"></i> ${a.drv}</div><div style="font-size:8px;color:var(--tx3);margin-bottom:1px"><i class="fa-solid fa-car" style="width:11px;font-size:7px"></i> ${a.merk}</div><div style="font-size:8px;color:var(--tx3);margin-bottom:2px"><i class="fa-solid fa-gauge-high" style="width:11px;font-size:7px"></i> ${a.spd} km/h</div>${a.pat?`<div style="background:var(--g2);padding:4px;border-radius:4px;margin-bottom:2px"><div style="font-size:7px;color:var(--tx4)">PASIEN</div><div style="font-size:8px;font-weight:600">${a.pat}</div></div>`:''}${a.dst?`<div style="font-size:7px;color:#f0c040"><i class="fa-solid fa-location-dot"></i> ${a.dst}${a.eta?` — ${a.eta}`:''}</div>`:''}${ki}</div>`;
+}
+
+function addRL(a){if(RL[a.id]) map.removeLayer(RL[a.id]);const ml=(a.lat+a.dlat)/2+(Math.random()-.5)*.005;const mn=(a.lng+a.dlng)/2+(Math.random()-.5)*.005;RL[a.id]=L.polyline([[a.lat,a.lng],[ml,mn],[a.dlat,a.dlng]],{color:'#d4a017',weight:2,opacity:.5,dashArray:'8 5',lineCap:'round'}).addTo(map);}
+
+function updMK(a){const mk=MK[a.id];if(!mk) return;mk.setLatLng([a.lat,a.lng]);mk.setIcon(mkIcon(a.st));mk.setPopupContent(popH(a));if(a.st==='jalan'&&a.dlat&&a.dlng) addRL(a);else if(RL[a.id]){map.removeLayer(RL[a.id]);delete RL[a.id];}}
+
+function updStats(){document.getElementById('s-t').textContent=AMB.length;document.getElementById('s-k').textContent=AMB.filter(a=>a.st==='kosong').length;document.getElementById('s-i').textContent=AMB.filter(a=>a.st==='isi').length;document.getElementById('s-j').textContent=AMB.filter(a=>a.st==='jalan').length;document.getElementById('fOnline').textContent=AMB.filter(a=>a.kond==='aktif').length+' unit aktif';}
+
+/* === MAIN TAB SWITCH === */
+function switchMainTab(tab){
+    document.querySelectorAll('.nav-item').forEach(n=>{n.classList.toggle('act',n.dataset.tab===tab);});
+    document.querySelectorAll('.tab-content').forEach(t=>{t.classList.toggle('active',t.id==='tc-'+tab);});
+    if(tab==='driver') renderDriverTable();
+    if(tab==='armada') renderFleetGrid();
+    if(tab==='chat') renderChatList();
+    if(tab==='insiden') renderInsidenPage();
+    if(tab==='ringkasan'&&map) setTimeout(()=>map.invalidateSize(),50);
+}
+
+/* === SIDEBAR LIST === */
+function renderList(){
+    const c=document.getElementById('alist'),q=document.getElementById('sinp').value.toLowerCase();
+    const fl=AMB.filter(a=>{const mf=curF==='semua'||a.st===curF||(curF==='bengkel'&&a.kond==='bengkel')||(curF==='insiden'&&a.kond==='insiden');const ms=a.drv.toLowerCase().includes(q)||a.id.toLowerCase().includes(q)||a.rs.toLowerCase().includes(q)||a.veh.toLowerCase().includes(q)||a.merk.toLowerCase().includes(q);return mf&&ms;});
+    if(!fl.length){c.innerHTML=`<div class="flex flex-col items-center justify-center py-6" style="color:var(--tx4)"><i class="fa-solid fa-magnifying-glass text-sm mb-1"></i><p class="text-[8px]">Tidak ditemukan</p></div>`;return;}
+    c.innerHTML=fl.map(a=>{const sc=stBdg(a.st),act=selId===a.id;const kt=a.kond!=='aktif'?`<span class="bdg ${a.kond==='bengkel'?'bb':'bx'}" style="margin-left:2px"><i class="fa-solid ${a.kond==='bengkel'?'fa-wrench':'fa-triangle-exclamation'}" style="font-size:5px;margin-right:1px"></i>${a.kond==='bengkel'?'Bengkel':'Insiden'}</span>`:'';
+    return `<div class="acrd p-1.5 mb-0.5 ${act?'act':''}" onclick="selAmb('${a.id}')"><div class="flex items-center gap-1.5"><div style="width:26px;height:26px;border-radius:5px;background:${stClr(a.st)};opacity:.7;flex-shrink:0" class="flex items-center justify-center"><i class="fa-solid fa-truck-medical text-[9px]" style="color:#fff"></i></div><div class="flex-1 min-w-0"><div class="flex items-center gap-1"><span class="text-[9px] font-bold">${a.id}</span>${kt}<span class="bdg ${sc} ml-auto">${stLbl(a.st)}</span></div><p class="text-[8px] truncate" style="color:var(--tx2)">${a.drv} — ${a.veh}</p><div class="flex items-center gap-2 mt-0.5"><span class="text-[7px]" style="color:var(--tx4)">${a.spd} km/h</span>${a.eta?`<span class="text-[7px]" style="color:#f0c040">${a.eta}</span>`:(a.st==='kosong'&&a.kond==='aktif'?`<span class="text-[7px]" style="color:var(--g8)">Siap</span>`:'')}</div></div></div></div>`;}).join('');
+}
+
+/* === DETAIL PANEL TABS === */
+function swTab(t){curTab=t;document.querySelectorAll('#dtabs button').forEach(b=>{b.classList.toggle('act',b.dataset.t===t)});if(selId) selAmb(selId);}
+
+function selAmb(id){selId=id;const a=AMB.find(x=>x.id===id);if(!a) return;renderList();map.flyTo([a.lat,a.lng],15,{duration:.5});MK[id].openPopup();document.querySelectorAll('#dtabs button').forEach(b=>{b.classList.toggle('act',b.dataset.t===curTab)});
+if(curTab==='info') renderInfo(a);else if(curTab==='chat') renderDChat(a);else if(curTab==='kendaraan') renderKend(a);else if(curTab==='maint') renderMaint(a);else if(curTab==='insiden') renderDIns(a);
+const cw=a.st==='kosong'&&a.kond==='aktif';document.getElementById('dact').innerHTML=`<button class="b2 w-full flex items-center justify-center gap-1" onclick="callDrv('${a.id}')"><i class="fa-solid fa-phone text-[8px]"></i>Hubungi ${a.drv}</button>${cw?`<button class="b1 w-full flex items-center justify-center gap-1" onclick="dispSpec('${a.id}')"><i class="fa-solid fa-paper-plane text-[8px]"></i>Dispatch</button>`:`<button class="b2 w-full flex items-center justify-center gap-1" style="opacity:.3;cursor:not-allowed" disabled><i class="fa-solid fa-ban text-[8px]"></i>Tidak Tersedia</button>`}`;
+document.getElementById('dpanel').classList.add('open');}
+
+function closeDP(){document.getElementById('dpanel').classList.remove('open');selId=null;renderList();}
+
+/* --- Info Tab --- */
+function renderInfo(a){const kc=a.kond,kClass=kc==='aktif'?'ka':kc==='bengkel'?'kb':'ki',kIcon=kc==='aktif'?'fa-circle-check':kc==='bengkel'?'fa-wrench':'fa-triangle-exclamation',kTitle=kc==='aktif'?'Kendaraan Aktif':kc==='bengkel'?'Sedang di Bengkel':'Ada Insiden';
+document.getElementById('dcont').innerHTML=`<div class="p-2"><div class="kbox ${kClass} mb-2"><div class="kico"><i class="fa-solid ${kIcon}"></i></div><div><p class="text-[9px] font-bold">${kTitle}</p></div></div><div class="p-2 rounded-lg mb-2" style="background:var(--g3);border:1px solid var(--g4)"><p class="text-[7px] font-bold mb-1 tracking-wider" style="color:var(--tx4)">RINGKASAN DRIVER</p><div class="grid grid-cols-2 gap-x-2 gap-y-0.5"><div><p class="text-[7px]" style="color:var(--tx4)">Nama</p><p class="text-[8px] font-bold">${a.drv}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">ID</p><p class="text-[8px] font-bold">${a.id}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Telepon</p><p class="text-[8px] font-bold" style="font-family:'JetBrains Mono',monospace">${a.ph}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">RS</p><p class="text-[8px] font-bold">${a.rs}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Kendaraan</p><p class="text-[8px] font-bold">${a.veh}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Merk</p><p class="text-[8px] font-bold">${a.merk}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Plat</p><p class="text-[8px] font-bold" style="font-family:'JetBrains Mono',monospace">${a.plt}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Tahun</p><p class="text-[8px] font-bold">${a.thn}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Odometer</p><p class="text-[8px] font-bold">${fmtKm(a.km)} km</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Kecepatan</p><p class="text-[8px] font-bold">${a.spd} km/h</p></div></div></div>${a.pat?`<div class="p-2 rounded-lg mb-2" style="background:var(--g3);border:1px solid var(--g4)"><p class="text-[7px] font-bold mb-0.5" style="color:var(--tx4)">PASIEN</p><div class="flex items-center gap-1 mb-0.5"><div style="width:20px;height:20px;border-radius:4px;background:rgba(192,57,43,.12)" class="flex items-center justify-center"><i class="fa-solid fa-bed-pulse text-[8px]" style="color:#e74c3c"></i></div><p class="text-[8px] font-bold">${a.pat}</p></div><div class="flex items-center gap-1 p-1 rounded" style="background:rgba(212,160,23,.05);border:1px solid rgba(212,160,23,.1)"><i class="fa-solid fa-location-dot text-[7px]" style="color:#f0c040"></i><span class="text-[8px]">${a.dst}</span>${a.eta?`<span class="text-[7px] font-bold ml-auto" style="color:#f0c040">${a.eta}</span>`:''}</div></div>`:''}<p class="text-[7px] font-bold mb-1 tracking-wider" style="color:var(--tx4)">LOG HARI INI</p><div class="flex flex-col gap-0.5">${genTL(a)}</div></div>`;}
+
+function genTL(a){const items=[{t:'07:00',tx:'On-duty dimulai',done:true}];if(a.st==='jalan'||a.st==='isi'){items.push({t:'09:15',tx:`Dispatch: ${a.dst}`,done:true});if(a.st==='isi')items.push({t:'09:27',tx:`Jemput: ${a.pat}`,done:true});items.push({t:now(),tx:a.st==='jalan'?'Menuju lokasi':'Antar ke RS',done:false});}else if(a.kond==='bengkel'){items.push({t:'08:00',tx:'Masuk bengkel',done:true});items.push({t:now(),tx:'Menunggu perbaikan',done:false});}else if(a.kond==='insiden'){items.push({t:'10:30',tx:'Insiden terjadi',done:true});items.push({t:now(),tx:'Menunggu penanganan',done:false});}else{items.push({t:now(),tx:'Kosong — siap panggilan',done:false});}return items.map((it,i,arr)=>`<div class="flex items-start gap-1"><div class="flex flex-col items-center"><div style="width:5px;height:5px;border-radius:50%;margin-top:3px;background:var(--g7);opacity:${it.done?1:.3};${!it.done?'box-shadow:0 0 4px var(--g7)':''}"></div>${i<arr.length-1?`<div style="width:1px;height:12px;background:var(--g4);opacity:.3"></div>`:''}</div><div><p class="text-[8px]" style="color:${it.done?'var(--tx)':'var(--tx3)'}">${it.tx}</p><p class="text-[7px]" style="font-family:'JetBrains Mono',monospace;color:var(--tx4)">${it.t}</p></div></div>`).join('');}
+
+/* --- Chat Tab (Detail Panel) --- */
+function renderDChat(a){const msgs=a.chat||[];let mh=msgs.length?msgs.map(m=>`<div class="chat-msg ${m.from==='operator'?'sent':''}">${m.from!=='operator'?`<div class="chat-av">${a.drv.charAt(0)}</div>`:''}<div><div class="chat-bub">${m.text}</div><div class="chat-time ${m.from==='operator'?'text-right':''}">${m.time}</div></div></div>`).join(''):`<div class="flex flex-col items-center justify-center py-6" style="color:var(--tx4)"><i class="fa-regular fa-comment-dots text-base mb-1"></i><p class="text-[8px]">Belum ada pesan</p></div>`;
+document.getElementById('dcont').innerHTML=`<div class="p-2 flex flex-col" style="height:100%"><div class="flex items-center gap-1.5 mb-2 pb-1" style="border-bottom:1px solid var(--g4)"><div style="width:22px;height:22px;border-radius:5px;background:var(--g4)" class="flex items-center justify-center"><span class="text-[8px] font-bold">${a.drv.charAt(0)}</span></div><div><p class="text-[9px] font-bold">${a.drv}</p><p class="text-[7px]" style="color:${a.kond==='aktif'?'var(--g8)':'var(--tx4)'}">${a.kond==='aktif'?'Online':'Mungkin tidak membalas'}</p></div></div><div class="flex-1 overflow-y-auto mb-2" id="chatMsgs">${mh}</div><div class="flex gap-1"><input type="text" id="chatInp" class="sinp" style="flex:1" placeholder="Ketik pesan..." onkeydown="if(event.key==='Enter')sendChat('${a.id}')"><button class="b1 px-2" onclick="sendChat('${a.id}')"><i class="fa-solid fa-paper-plane text-[8px]"></i></button></div></div>`;setTimeout(()=>{const el=document.getElementById('chatMsgs');if(el)el.scrollTop=el.scrollHeight},30);}
+
+function sendChat(id){const inp=document.getElementById('chatInp');if(!inp) return;const txt=inp.value.trim();if(!txt) return;const a=AMB.find(x=>x.id===id);if(!a) return;if(!a.chat) a.chat=[];a.chat.push({from:'operator',text:txt,time:now()});inp.value='';renderDChat(a);
+const reps={kosong:['Siap pak.','Baik, tunggu instruksi.'],jalan:['Sudah di jalan pak.','Sekitar '+a.eta+' lagi.'],isi:['Sedang bawa pasien.','Menuju RS.'],bengkel:['Masih di bengkel pak.'],insiden:['Ada insiden pak.','Menunggu bantuan.']};const pool=reps[a.st]||reps.kosong;
+setTimeout(()=>{a.chat.push({from:'driver',text:pool[Math.floor(Math.random()*pool.length)],time:now()});if(selId===id&&curTab==='chat') renderDChat(a);},800+Math.random()*1000);}
+
+/* --- Kendaraan Tab --- */
+function renderKend(a){const kc=a.kond,kClass=kc==='aktif'?'ka':kc==='bengkel'?'kb':'ki',kIcon=kc==='aktif'?'fa-circle-check':kc==='bengkel'?'fa-wrench':'fa-triangle-exclamation',kTitle=kc==='aktif'?'Aktif':kc==='bengkel'?'Bengkel':'Insiden';const checks=['Mesin','Ban','Rem','AC','Sirine','Lightbar','Oksigen','Stretcher'];const ok=kc==='aktif',fail=kc==='insiden',svc=kc==='bengkel';
+document.getElementById('dcont').innerHTML=`<div class="p-2"><div class="kbox ${kClass} mb-2"><div class="kico"><i class="fa-solid ${kIcon}"></i></div><div><p class="text-[9px] font-bold">${kTitle}</p></div></div><div class="p-2 rounded-lg mb-2" style="background:var(--g3);border:1px solid var(--g4)"><p class="text-[7px] font-bold mb-1" style="color:var(--tx4)">DATA KENDARAAN</p><div class="grid grid-cols-2 gap-x-2 gap-y-0.5"><div><p class="text-[7px]" style="color:var(--tx4)">Jenis</p><p class="text-[8px] font-bold">${a.veh}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Merk</p><p class="text-[8px] font-bold">${a.merk}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Plat</p><p class="text-[8px] font-bold" style="font-family:'JetBrains Mono',monospace">${a.plt}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Tahun</p><p class="text-[8px] font-bold">${a.thn}</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Odometer</p><p class="text-[8px] font-bold">${fmtKm(a.km)} km</p></div><div><p class="text-[7px]" style="color:var(--tx4)">Servis</p><p class="text-[8px] font-bold" style="color:${a.km>60000?'#e67e73':'var(--g8)'}">${a.km>60000?'Perlu Segera':'Dalam jadwal'}</p></div></div></div><div class="p-2 rounded-lg mb-2" style="background:var(--g3);border:1px solid var(--g4)"><p class="text-[7px] font-bold mb-1" style="color:var(--tx4)">CEKLIST</p>${checks.map((item,i)=>{const c=ok||(svc&&i>2)||(fail&&i>3);const f=fail&&i<3&&!svc;const s=svc&&!ok&&i<2;return `<div class="flex items-center justify-between py-0.5" style="border-bottom:1px solid var(--g4)"><span class="text-[8px]">${item}</span><span class="text-[7px] font-bold" style="color:${c?'var(--g8)':f?'#e67e73':'#aaa'}">${c?'OK':f?'RUSAK':'MAINTE'}</span></div>`;}).join('')}</div><p class="text-[7px] font-bold mb-1" style="color:var(--tx4)">UBAH KONDISI</p><div class="flex gap-1"><button class="b1 flex-1 text-[8px] py-1" onclick="setKond('${a.id}','aktif')" ${kc==='aktif'?'style="opacity:.3"':''}>Aktif</button><button class="b2 flex-1 text-[8px] py-1" onclick="setKond('${a.id}','bengkel')" ${kc==='bengkel'?'style="opacity:.3"':''}>Bengkel</button><button class="b2 flex-1 text-[8px] py-1" onclick="setKond('${a.id}','insiden')" ${kc==='insiden'?'style="opacity:.3"':''}>Insiden</button></div></div>`;}
+
+function setKond(id,k){const a=AMB.find(x=>x.id===id);if(!a) return;a.kond=k;if(k==='bengkel'){a.st='bengkel';a.spd=0;}else if(k==='insiden'){a.st='insiden';a.spd=0;}else if(k==='aktif'&&a.st!=='isi'&&a.st!=='jalan') a.st='kosong';updMK(a);updStats();renderList();selAmb(id);toast(`${a.id} → ${k==='aktif'?'Aktif':k==='bengkel'?'Bengkel':'Insiden'}`,k==='aktif'?'success':'warning');}
+
+/* --- Maintenance Tab --- */
+function renderMaint(a){const m=a.maint||[];document.getElementById('dcont').innerHTML=`<div class="p-2"><div class="flex items-center justify-between mb-1.5"><p class="text-[8px] font-bold">Maintenance ${a.id}</p><button class="b1 text-[7px] py-0.5 px-1.5" onclick="addMaint('${a.id}')"><i class="fa-solid fa-plus mr-0.5"></i>Tambah</button></div><div class="maint-row mb-0.5" style="background:var(--g3);font-weight:700;color:var(--tx3)"><span>WAKTU</span><span>KEGIATAN</span><span>STATUS</span><span>OLEH</span></div>${m.length?m.map(r=>`<div class="maint-row"><span style="font-family:'JetBrains Mono',monospace;color:var(--tx3)">${r.t}</span><span style="color:var(--tx)">${r.tp}</span><span class="text-[7px] font-bold" style="color:${r.st==='OK'?'var(--g8)':r.st==='Proses'?'#f0c040':'#e67e73'}">${r.st}</span><span style="color:var(--tx3)">${r.by.split(' ')[0]}</span></div>`).join(''):`<p class="text-[8px] py-3 text-center" style="color:var(--tx4)">Belum ada catatan</p>`}<div class="mt-2 p-1.5 rounded" style="background:var(--g3);border:1px solid var(--g4)"><div class="grid grid-cols-3 gap-1 text-center"><div class="p-1 rounded" style="background:var(--g4)"><p class="text-[10px] font-extrabold" style="color:var(--g8)">${m.filter(r=>r.st==='OK').length}</p><p class="text-[6px]" style="color:var(--tx3)">Selesai</p></div><div class="p-1 rounded" style="background:var(--g4)"><p class="text-[10px] font-extrabold" style="color:#f0c040">${m.filter(r=>r.st==='Proses').length}</p><p class="text-[6px]" style="color:var(--tx3)">Proses</p></div><div class="p-1 rounded" style="background:var(--g4)"><p class="text-[10px] font-extrabold" style="color:#e67e73">${m.filter(r=>r.st!=='OK'&&r.st!=='Proses').length}</p><p class="text-[6px]" style="color:var(--tx3)">Masalah</p></div></div></div></div>`;}
+
+function addMaint(id){const a=AMB.find(x=>x.id===id);if(!a) return;const types=['Cek rutin harian','Cek oli mesin','Cek tekanan ban','Cek rem','Cek AC','Cek sirine','Cek lightbar','Ganti filter udara','Servis berkala'];a.maint.unshift({t:now(),tp:types[Math.floor(Math.random()*types.length)],st:'Proses',by:a.drv});renderMaint(a);toast(`Maintenance ditambahkan untuk ${a.id}`,'success');}
+
+/* --- Insiden Tab (Detail Panel) --- */
+function renderDIns(a){const list=INSIDEN.filter(i=>i.amb===a.id);document.getElementById('dcont').innerHTML=`<div class="p-2"><div class="flex items-center justify-between mb-1.5"><p class="text-[8px] font-bold">Insiden ${a.id}</p><button class="b1 text-[7px] py-0.5 px-1.5" onclick="openIns('${a.id}')"><i class="fa-solid fa-plus mr-0.5"></i>Lapor</button></div>${list.length?list.map(i=>{const sc=i.sev==='berat'?'sev-h':i.sev==='sedang'?'sev-m':'sev-l';return `<div class="ins-row" style="background:var(--g3)"><div class="flex items-center justify-between mb-0.5"><div class="flex items-center gap-1"><span class="ins-sev ${sc}">${i.sev}</span><span class="text-[8px] font-bold">${i.typ}</span></div><span class="text-[7px]" style="font-family:'JetBrains Mono',monospace;color:var(--tx4)">${i.time}</span></div><p class="text-[7px] mb-0.5" style="color:var(--tx2)">${i.desc}</p><div class="flex items-center gap-2"><span class="text-[7px]" style="color:var(--tx4)"><i class="fa-solid fa-location-dot mr-0.5"></i>${i.loc}</span><span class="text-[7px] font-bold" style="color:${i.st==='Ditangani'?'var(--g8)':'#f0c040'}">${i.st}</span></div></div>`;}).join(''):`<div class="p-3 rounded-lg text-center" style="background:var(--g3);border:1px solid var(--g4)"><i class="fa-solid fa-shield-halved text-base mb-1" style="color:var(--g8);opacity:.4"></i><p class="text-[8px]" style="color:var(--tx4)">Tidak ada insiden hari ini</p></div>`}</div>`;}
+
+/* === DATA DRIVER TABLE === */
+function renderDriverTable(){document.getElementById('driverTbody').innerHTML=AMB.map(a=>`<tr><td class="font-bold" style="color:var(--g8)">${a.id}</td><td><div class="flex items-center gap-1.5"><div style="width:22px;height:22px;border-radius:5px;background:${stClr(a.st)};opacity:.6" class="flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-truck-medical text-[8px]" style="color:#fff"></i></div><span class="font-semibold" style="color:var(--tx)">${a.drv}</span></div></td><td style="font-family:'JetBrains Mono',monospace;font-size:8px">${a.ph}</td><td>${a.rs}</td><td>${a.veh}</td><td>${a.merk}</td><td style="font-family:'JetBrains Mono',monospace;font-size:8px">${a.plt}</td><td>${a.thn}</td><td><span class="bdg ${stBdg(a.st)}">${stLbl(a.st)}</span></td><td>${a.kond!=='aktif'?`<span class="bdg ${a.kond==='bengkel'?'bb':'bx'}">${a.kond==='bengkel'?'Bengkel':'Insiden'}</span>`:'<span class="bdg bk">Aktif</span>'}</td><td><button class="b2 text-[7px] py-0.5 px-1.5" onclick="switchMainTab('ringkasan');selAmb('${a.id}')"><i class="fa-solid fa-eye mr-0.5"></i>Detail</button></td></tr>`).join('');}
+
+/* === ARMADA GRID === */
+function renderFleetGrid(){document.getElementById('fleetGrid').innerHTML=AMB.map(a=>{const checks=['Mesin','Ban','Rem','AC','Sirine','Lightbar','Oksigen','Stretcher'];const ok=checks.map((_,i)=>{if(a.kond==='aktif') return true;if(a.kond==='insiden'&&i<3) return false;if(a.kond==='bengkel'&&i<2) return false;return true;});const passCount=ok.filter(Boolean).length;const pct=Math.round(passCount/checks.length*100);const barClr=pct===100?'var(--g8)':pct>60?'#f0c040':'#e67e73';const kClass=a.kond==='aktif'?'ka':a.kond==='bengkel'?'kb':'ki';const kIcon=a.kond==='aktif'?'fa-circle-check':a.kond==='bengkel'?'fa-wrench':'fa-triangle-exclamation';const kTitle=a.kond==='aktif'?'Kondisi Baik':a.kond==='bengkel'?'Di Bengkel':'Ada Insiden';
+return `<div class="fleet-card" onclick="switchMainTab('ringkasan');selAmb('${a.id}')"><div class="flex items-center justify-between mb-1.5"><div class="flex items-center gap-2"><div style="width:30px;height:30px;border-radius:6px;background:${stClr(a.st)};opacity:.6" class="flex items-center justify-center"><i class="fa-solid fa-truck-medical text-[11px]" style="color:#fff"></i></div><div><p class="text-[9px] font-bold">${a.id}</p><p class="text-[7px]" style="color:var(--tx3)">${a.merk}</p></div></div><span class="bdg ${stBdg(a.st)}">${stLbl(a.st)}</span></div><div class="kbox ${kClass} mb-1.5" style="padding:5px 8px"><div class="kico" style="width:22px;height:22px;border-radius:5px;font-size:9px"><i class="fa-solid ${kIcon}"></i></div><div><p class="text-[8px] font-bold">${kTitle}</p><p class="text-[7px]" style="color:var(--tx3)">${a.drv} — ${a.plt}</p></div></div><div class="grid grid-cols-4 gap-1 mb-1.5 text-center">${[{l:'Odometer',v:fmtKm(a.km)+' km'},{l:'Tahun',v:a.thn},{l:'Jenis',v:a.veh.split(' ').pop()},{l:'Servis',v:a.km>60000?'Urgent':'OK'}].map(x=>`<div class="p-1 rounded" style="background:var(--g4)"><p class="text-[6px]" style="color:var(--tx4)">${x.l}</p><p class="text-[7px] font-bold" style="color:${x.v==='Urgent'?'#e67e73':'var(--tx)'}">${x.v}</p></div>`).join('')}</div><p class="text-[7px] font-bold mb-1" style="color:var(--tx4)">CEKLIST (${passCount}/${checks.length})</p><div class="grid grid-cols-4 gap-0.5 mb-1">${checks.map((c,i)=>`<div class="text-center py-0.5 rounded" style="background:${ok[i]?'rgba(26,92,42,.15)':'rgba(146,43,33,.12)'}"><i class="fa-solid ${ok[i]?'fa-check':'fa-xmark'}" style="font-size:6px;color:${ok[i]?'var(--g8)':'#e67e73'}"></i><p class="text-[5px] mt-0.5" style="color:${ok[i]?'var(--tx3)':'#e67e73'}">${c}</p></div>`).join('')}</div><div class="fleet-bar"><div class="fleet-bar-fill" style="width:${pct}%;background:${barClr}"></div></div></div>`;}).join('');}
+
+/* === CHAT TAB (Full Page) === */
+function renderChatList(){const q=(document.getElementById('chatSearch')?.value||'').toLowerCase();const list=AMB.filter(a=>a.drv.toLowerCase().includes(q)||a.id.toLowerCase().includes(q));document.getElementById('chatDriverList').innerHTML=list.map(a=>{const last=a.chat&&a.chat.length?a.chat[a.chat.length-1]:null;return `<div class="flex items-center gap-2 p-2 cursor-pointer transition-colors hover:bg-[var(--g4)] ${chatDrvId===a.id?'bg-[var(--g4)]':''}" style="border-bottom:1px solid var(--g4)" onclick="openFullChat('${a.id}')"><div style="width:28px;height:28px;border-radius:6px;background:${stClr(a.st)};opacity:.6" class="flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-truck-medical text-[10px]" style="color:#fff"></i></div><div class="flex-1 min-w-0"><div class="flex items-center justify-between"><span class="text-[9px] font-bold">${a.drv}</span><span class="text-[7px]" style="color:var(--tx4);font-family:'JetBrains Mono',monospace">${last?last.time:''}</span></div><p class="text-[7px] truncate" style="color:var(--tx3)">${last?last.text:'Belum ada pesan'}</p></div></div>`;}).join('');}
+
+function openFullChat(id){chatDrvId=id;const a=AMB.find(x=>x.id===id);if(!a) return;renderChatList();const msgs=a.chat||[];let mh=msgs.length?msgs.map(m=>`<div class="chat-msg ${m.from==='operator'?'sent':''}">${m.from!=='operator'?`<div class="chat-av">${a.drv.charAt(0)}</div>`:''}<div><div class="chat-bub">${m.text}</div><div class="chat-time ${m.from==='operator'?'text-right':''}">${m.time}</div></div></div>`).join(''):`<div class="flex flex-col items-center justify-center py-8" style="color:var(--tx4)"><i class="fa-regular fa-comment-dots text-xl mb-1"></i><p class="text-[9px]">Mulai percakapan dengan ${a.drv}</p></div>`;
+document.getElementById('chatMainArea').innerHTML=`<div class="flex items-center gap-2 p-2" style="border-bottom:1px solid var(--g4);background:var(--g2)"><div style="width:28px;height:28px;border-radius:6px;background:var(--g4)" class="flex items-center justify-center"><span class="text-[9px] font-bold">${a.drv.charAt(0)}</span></div><div class="flex-1"><p class="text-[9px] font-bold">${a.drv} — ${a.id}</p><p class="text-[7px]" style="color:${a.kond==='aktif'?'var(--g8)':'var(--tx4)'}">${a.kond==='aktif'?'Online':'Offline'}</p></div><span class="bdg ${stBdg(a.st)}">${stLbl(a.st)}</span></div><div class="flex-1 overflow-y-auto p-3" id="fullChatMsgs">${mh}</div><div class="p-2 flex gap-1" style="border-top:1px solid var(--g4);background:var(--g2)"><input type="text" id="fullChatInp" class="sinp" style="flex:1" placeholder="Ketik pesan..." onkeydown="if(event.key==='Enter')sendFullChat('${a.id}')"><button class="b1 px-3" onclick="sendFullChat('${a.id}')"><i class="fa-solid fa-paper-plane text-[9px]"></i></button></div>`;setTimeout(()=>{const el=document.getElementById('fullChatMsgs');if(el)el.scrollTop=el.scrollHeight},30);}
+
+function sendFullChat(id){const inp=document.getElementById('fullChatInp');if(!inp) return;const txt=inp.value.trim();if(!txt) return;const a=AMB.find(x=>x.id===id);if(!a) return;if(!a.chat) a.chat=[];a.chat.push({from:'operator',text:txt,time:now()});inp.value='';openFullChat(id);const reps={kosong:['Siap pak.','Baik.'],jalan:['Di jalan pak.'],isi:['Bawa pasien.'],bengkel:['Di bengkel.'],insiden:['Ada masalah pak.']};const pool=reps[a.st]||reps.kosong;setTimeout(()=>{a.chat.push({from:'driver',text:pool[Math.floor(Math.random()*pool.length)],time:now()});if(chatDrvId===id) openFullChat(id);},800+Math.random()*800);}
+
+/* === INSIDEN PAGE === */
+function renderInsidenPage(){document.getElementById('insidenList').innerHTML=INSIDEN.length?INSIDEN.map(i=>{const sc=i.sev==='berat'?'sev-h':i.sev==='sedang'?'sev-m':'sev-l';const a=AMB.find(x=>x.id===i.amb);return `<div class="ins-row" style="background:var(--g3)"><div class="flex items-center justify-between mb-1"><div class="flex items-center gap-2"><span class="ins-sev ${sc}">${i.sev}</span><span class="text-[9px] font-bold">${i.amb}</span><span class="text-[9px]" style="color:var(--tx2)">${i.typ}</span></div><div class="flex items-center gap-2"><span class="text-[8px] font-bold" style="color:${i.st==='Ditangani'?'var(--g8)':'#f0c040'}">${i.st}</span><span class="text-[7px]" style="font-family:'JetBrains Mono',monospace;color:var(--tx4)">${i.time}</span></div></div><p class="text-[8px] mb-1" style="color:var(--tx2)">${i.desc}</p><div class="flex items-center gap-3"><span class="text-[7px]" style="color:var(--tx4)"><i class="fa-solid fa-location-dot mr-0.5"></i>${i.loc}</span>${a?`<span class="text-[7px]" style="color:var(--tx4)"><i class="fa-solid fa-user mr-0.5"></i>${a.drv}</span>`:''}</div></div>`;}).join(''):`<div class="p-6 rounded-lg text-center" style="background:var(--g3);border:1px solid var(--g4)"><i class="fa-solid fa-shield-halved text-2xl mb-2" style="color:var(--g8);opacity:.3"></i><p class="text-[10px]" style="color:var(--tx4)">Aman, tidak ada insiden hari ini</p></div>`;}
+
+/* === ACTIONS === */
+function callDrv(id){const a=AMB.find(x=>x.id===id);if(a) toast(`Menghubungi ${a.drv} (${a.ph})...`,'info');}
+function dispSpec(id){openDisp();setTimeout(()=>{const s=document.getElementById('dsel');if(s)s.value=id;},80);}
+
+function openDisp(){const s=document.getElementById('dsel');const avail=AMB.filter(a=>a.st==='kosong'&&a.kond==='aktif');s.innerHTML=avail.length?avail.map(a=>`<option value="${a.id}">${a.id} — ${a.drv} (${a.veh})</option>`).join(''):'<option disabled>Tidak ada ambulans kosong</option>';document.getElementById('dloc').value='';document.getElementById('dpat').value='';document.getElementById('dnot').value='';document.getElementById('dmodal').classList.add('open');}
+function closeDisp(){document.getElementById('dmodal').classList.remove('open');}
+
+function execDisp(){const id=document.getElementById('dsel').value,loc=document.getElementById('dloc').value.trim(),pat=document.getElementById('dpat').value.trim();if(!id){toast('Pilih ambulans','error');return;}if(!loc){toast('Masukkan lokasi','error');return;}if(!pat){toast('Masukkan nama pasien','error');return;}const a=AMB.find(x=>x.id===id);if(!a) return;a.st='jalan';a.spd=Math.floor(Math.random()*20)+35;a.pat=pat;a.dst=loc;a.dlat=a.lat+(Math.random()-.5)*.02;a.dlng=a.lng+(Math.random()-.5)*.02;a.eta=Math.floor(Math.random()*15)+5+' mnt';a.maint.unshift({t:now(),tp:`Dispatch: ${loc}`,st:'OK',by:'Operator'});updMK(a);updStats();renderList();closeDisp();if(selId===id) selAmb(id);toast(`Dispatch ${a.id} ke ${loc}`,'success');simArr(a);}
+
+function simArr(a){let s=0;const mx=25;const iv=setInterval(()=>{s++;if(a.st==='jalan'){a.lat+=(a.dlat-a.lat)*.07+(Math.random()-.5)*.0008;a.lng+=(a.dlng-a.lng)*.07+(Math.random()-.5)*.0008;updMK(a);}if(s>=mx){clearInterval(iv);if(a.st==='jalan'){a.st='isi';a.spd=Math.floor(Math.random()*15)+30;a.eta=Math.floor(Math.random()*12)+5+' mnt';a.maint.unshift({t:now(),tp:`Jemput: ${a.pat}`,st:'OK',by:a.drv});updMK(a);updStats();renderList();if(selId===a.id) selAmb(a.id);toast(`${a.id} tiba, jemput ${a.pat}`,'info');setTimeout(()=>{a.st='kosong';a.spd=0;a.pat=null;a.dst=null;a.dlat=null;a.dlng=null;a.eta=null;a.maint.unshift({t:now(),tp:'Misi selesai',st:'OK',by:a.drv});updMK(a);updStats();renderList();if(selId===a.id) selAmb(a.id);toast(`${a.id} selesai`,'success');},12000);}}},2000);}
+
+function openAddDrv(){document.getElementById('anm').value='';document.getElementById('aph').value='';document.getElementById('amrk').value='';document.getElementById('aplt').value='';document.getElementById('athn').value='';document.getElementById('amodal').classList.add('open');}
+function closeAddDrv(){document.getElementById('amodal').classList.remove('open');}
+
+function execAddDrv(){const nm=document.getElementById('anm').value.trim(),ph=document.getElementById('aph').value.trim(),veh=document.getElementById('aveh').value,mrk=document.getElementById('amrk').value.trim(),plt=document.getElementById('aplt').value.trim(),thn=parseInt(document.getElementById('athn').value)||2023,rs=document.getElementById('ars').value;if(!nm){toast('Masukkan nama','error');return;}if(!ph){toast('Masukkan telepon','error');return;}if(!plt){toast('Masukkan plat','error');return;}if(!mrk){toast('Masukkan merk','error');return;}const id='AMB-'+String(idCtr++).padStart(3,'0');const na={id,drv:nm,rs,plt,ph,st:'kosong',lat:-6.2+Math.random()*.08,lng:106.82+Math.random()*.08,spd:0,pat:null,dst:null,dlat:null,dlng:null,eta:null,kond:'aktif',veh,merk:mrk,thn,km:Math.floor(Math.random()*15000)+1000,img:`https://picsum.photos/seed/d${idCtr}/100/100.jpg`,chat:[],maint:[{t:now(),tp:'Cek rutin harian',st:'OK',by:nm}]};AMB.push(na);addMK(na);updStats();renderList();closeAddDrv();toast(`${nm} (${id}) ditambahkan`,'success');setTimeout(()=>selAmb(id),200);}
+
+function openIns(preId){const s=document.getElementById('iamb');s.innerHTML=AMB.map(a=>`<option value="${a.id}" ${a.id===preId?'selected':''}>${a.id} — ${a.drv}</option>`).join('');document.getElementById('iloc').value='';document.getElementById('idsk').value='';document.getElementById('imodal').classList.add('open');}
+function closeIns(){document.getElementById('imodal').classList.remove('open');}
+
+function execIns(){const amb=document.getElementById('iamb').value,sev=document.getElementById('isev').value,typ=document.getElementById('ityp').value,loc=document.getElementById('iloc').value.trim(),dsk=document.getElementById('idsk').value.trim();if(!loc){toast('Masukkan lokasi','error');return;}if(!dsk){toast('Masukkan deskripsi','error');return;}INSIDEN.unshift({id:insId++,amb,sev,typ,loc,desc:dsk,time:now(),st:'Baru Dilaporkan'});const a=AMB.find(x=>x.id===amb);if(a&&a.kond==='aktif'){a.kond='insiden';a.st='insiden';a.spd=0;a.maint.unshift({t:now(),tp:`Insiden: ${typ}`,st:'Darurat',by:a.drv});updMK(a);updStats();renderList();}closeIns();if(selId===amb) selAmb(amb);if(document.getElementById('tc-insiden').classList.contains('active')) renderInsidenPage();toast(`Insiden ${amb} dilaporkan`,'warning');}
+
+function fitAll(){const g=L.featureGroup(Object.values(MK));if(g.getBounds().isValid()) map.fitBounds(g.getBounds().pad(0.1),{duration:.5});}
+
+function toast(msg,type='info'){const c=document.getElementById('tbox'),ic={success:'fa-circle-check',error:'fa-circle-xmark',info:'fa-circle-info',warning:'fa-triangle-exclamation'}[type],cl={success:'var(--g8)',error:'var(--rd)',info:'var(--bl)',warning:'var(--yl)'}[type];const el=document.createElement('div');el.className='tst';el.innerHTML=`<i class="fa-solid ${ic}" style="color:${cl};font-size:11px;flex-shrink:0"></i><span>${msg}</span>`;c.appendChild(el);setTimeout(()=>{el.classList.add('to');setTimeout(()=>el.remove(),250)},4000);}
+
+function tickClk(){const d=new Date(),days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],ms=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agt','Sep','Okt','Nov','Des'];const ts=d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')+':'+d.getSeconds().toString().padStart(2,'0');document.getElementById('clk').textContent=ts;document.getElementById('dte').textContent=days[d.getDay()]+', '+d.getDate()+' '+ms[d.getMonth()]+' '+d.getFullYear();document.getElementById('fSync').textContent=ts;}
+
+function startSim(){setInterval(()=>{AMB.forEach(a=>{if((a.st==='jalan'||a.st==='isi')&&a.dlat&&a.dlng){a.lat+=(a.dlat-a.lat)*.025+(Math.random()-.5)*.0006;a.lng+=(a.dlng-a.lng)*.025+(Math.random()-.5)*.0006;a.spd=Math.floor(Math.random()*15)+30;if(MK[a.id]) MK[a.id].setLatLng([a.lat,a.lng]);}});},3000);}
+
+/* === INIT === */
+document.addEventListener('DOMContentLoaded',()=>{
+    initMap();updStats();renderList();tickClk();setInterval(tickClk,1000);startSim();
+    document.querySelectorAll('.ftb[data-f]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.ftb[data-f]').forEach(x=>x.classList.remove('act'));b.classList.add('act');curF=b.dataset.f;renderList();}));
+    document.getElementById('sinp').addEventListener('input',renderList);
+});
+</script>
+</body>
+</html>
